@@ -11,6 +11,7 @@ use App\Http\Controllers\Wilayah\KecamatanImportController;
 use App\Http\Controllers\Wilayah\DealerController;
 use App\Http\Controllers\Wilayah\AreaCategoryController;
 use App\Http\Controllers\Wilayah\HeatmapController;
+use App\Http\Controllers\MappingLocationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -77,7 +78,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/heatmap', [HeatmapController::class, 'store'])->name('heatmap.store');
         Route::delete('/heatmap/{period}', [HeatmapController::class, 'destroy'])->name('heatmap.destroy');
     });
-    Route::get('/mapping-location', $soon('Mapping Location Event', 'Tahap 6'))->middleware('menu:mapping-location')->name('mapping-location.index');
+        // Menu 3. Mapping Location Event
+        Route::prefix('mapping-location')->name('mapping-location.')->middleware('menu:mapping-location')->group(function () {
+        Route::get('/', [MappingLocationController::class, 'index'])->name('index');
+        Route::get('/template', [MappingLocationController::class, 'template'])->name('template');
+        Route::post('/import', [MappingLocationController::class, 'import'])->name('import');
+        Route::post('/relocate', [MappingLocationController::class, 'relocate'])->name('relocate');
+        Route::post('/bulk-destroy', [MappingLocationController::class, 'bulkDestroy'])->name('bulk-destroy');
+        Route::delete('/{event}', [MappingLocationController::class, 'destroy'])->name('destroy');
+    });
         Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
         Route::post('/', [UserController::class, 'store'])->name('store');

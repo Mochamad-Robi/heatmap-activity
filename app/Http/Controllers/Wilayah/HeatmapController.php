@@ -8,6 +8,7 @@ use App\Services\Heatmap\HeatmapImportException;
 use App\Services\Heatmap\HeatmapImportService;
 use App\Services\Heatmap\Kml\KmlParseException;
 use App\Services\Heatmap\Kml\KmlParser;
+use App\Services\Events\BtlEventLocator;
 use App\Support\ActivityLogger;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -93,6 +94,12 @@ class HeatmapController extends Controller
                 . '. Tambahkan kategori tersebut di tab Data Poligon lalu impor ulang agar warnanya mengikuti.';
         }
 
+        // Titik BTL bulan ini ikut dihitung ulang kecamatan & kategorinya.
+        $relocated = (new BtlEventLocator($p->year, $p->month))->relocateAll();
+        if ($relocated['total']) {
+            $message .= " Lokasi {$relocated['total']} titik BTL bulan ini ikut diperbarui.";
+        }
+
         ActivityLogger::log('import', "Impor Data Heatmap {$p->label} dari \"{$p->source_filename}\": {$p->region_count} wilayah.", $p, [
             'versi' => $p->version,
             'cocok_kecamatan' => $p->matched_count,
@@ -107,7 +114,9 @@ class HeatmapController extends Controller
     public function destroy(HeatmapPeriod $period): RedirectResponse
     {
         $label = $period->label;
+        [$year, $month] = [$period->year, $period->month];
         $period->delete(); // wilayah ikut terhapus (cascade)
+        (new BtlEventLocator($year, $month))->relocateAll(); // kategori titik bulan ini dikosongkan
 
         ActivityLogger::log('delete', "Menghapus Data Heatmap {$label}.");
 
