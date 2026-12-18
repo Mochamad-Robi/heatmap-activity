@@ -5,6 +5,9 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\MarketReferenceController;
+use App\Http\Controllers\Wilayah\KabupatenController;
+use App\Http\Controllers\Wilayah\KecamatanController;
+use App\Http\Controllers\Wilayah\KecamatanImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -37,7 +40,29 @@ Route::middleware('auth')->group(function () {
         Route::put('/{reference}', [MarketReferenceController::class, 'update'])->name('update');
         Route::delete('/{reference}', [MarketReferenceController::class, 'destroy'])->name('destroy');
     });
-    Route::get('/data-wilayah', $soon('Data Wilayah', 'Tahap 5'))->middleware('menu:data-wilayah')->name('data-wilayah.index');
+        Route::prefix('data-wilayah')->name('data-wilayah.')->middleware('menu:data-wilayah')->group(function () use ($soon) {
+        Route::get('/', fn () => redirect()->route('data-wilayah.kabupaten.index'))->name('index');
+
+        // Tab Kabupaten
+        Route::get('/kabupaten', [KabupatenController::class, 'index'])->name('kabupaten.index');
+        Route::post('/kabupaten', [KabupatenController::class, 'store'])->name('kabupaten.store');
+        Route::post('/kabupaten/bulk-delete', [KabupatenController::class, 'bulkDestroy'])->name('kabupaten.bulk-destroy');
+        Route::put('/kabupaten/{kabupaten}', [KabupatenController::class, 'update'])->name('kabupaten.update');
+        Route::delete('/kabupaten/{kabupaten}', [KabupatenController::class, 'destroy'])->name('kabupaten.destroy');
+
+        // Tab berikutnya (sementara)
+        // Tab Kecamatan
+        Route::get('/kecamatan', [KecamatanController::class, 'index'])->name('kecamatan.index');
+        Route::get('/kecamatan/template', [KecamatanImportController::class, 'template'])->name('kecamatan.template');
+        Route::post('/kecamatan/import', [KecamatanImportController::class, 'import'])->name('kecamatan.import');
+        Route::post('/kecamatan', [KecamatanController::class, 'store'])->name('kecamatan.store');
+        Route::post('/kecamatan/bulk-delete', [KecamatanController::class, 'bulkDestroy'])->name('kecamatan.bulk-destroy');
+        Route::put('/kecamatan/{kecamatan}', [KecamatanController::class, 'update'])->name('kecamatan.update');
+        Route::delete('/kecamatan/{kecamatan}', [KecamatanController::class, 'destroy'])->name('kecamatan.destroy');
+        Route::get('/dealer', $soon('Data Dealer', 'Tahap 5c'))->name('dealer.index');
+        Route::get('/poligon', $soon('Data Poligon', 'Tahap 5d'))->name('poligon.index');
+        Route::get('/heatmap', $soon('Data Heatmap', 'Tahap 5e'))->name('heatmap.index');
+    });
     Route::get('/mapping-location', $soon('Mapping Location Event', 'Tahap 6'))->middleware('menu:mapping-location')->name('mapping-location.index');
         Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
