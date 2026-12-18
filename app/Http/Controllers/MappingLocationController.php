@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EventType;
+use App\Http\Requests\BtlEventRequest;
 use App\Models\BtlEvent;
+use App\Models\Dealer;
 use App\Models\HeatmapPeriod;
 use App\Models\Kabupaten;
+use App\Models\Kecamatan;
 use App\Services\Events\BtlEventImportService;
 use App\Services\Events\BtlEventLocator;
 use App\Services\Events\BtlEventParser;
@@ -14,6 +17,7 @@ use App\Support\Xlsx\SimpleXlsxWriter;
 use App\Support\Xlsx\XlsxException;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -25,24 +29,8 @@ class MappingLocationController extends Controller
 {
     public function index(Request $request): View
     {
-        $brand = $request->query('brand') === 'yamaha' ? 'yamaha' : 'honda';
-
-        // Periode yang punya data untuk merek ini: "2026-10" => jumlah titik
-        $periods = BtlEvent::query()->where('brand', $brand)
-            ->selectRaw('year, month, COUNT(*) as total')
-            ->groupBy('year', 'month')->orderByDesc('year')->orderByDesc('month')->get()
-            ->mapWithKeys(fn ($p) => [sprintf('%04d-%02d', $p->year, $p->month) => (int) $p->total]);
-
-        $periode = (string) $request->query('periode', '');
-        if (! preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $periode)) {
-            $periode = $periods->keys()->first() ?? now()->format('Y-m');
-        }
-        [$year, $month] = array_map('intval', explode('-', $periode));
-
-        $kabId = $request->integer('kab') ?: null;
-        $type = EventType::tryFrom((string) $request->query('type'));
-        $type = $type && in_array($type, EventType::forBrand($brand), true) ? $type : null;
-        $q = trim((string) $request->query('q', ''));
+        $f = $this->filters($request);
+        ['brand' => $brand, 'year' => $year, 'month' => $month] = $f;
 
         $base = BtlEvent::query()->where('brand', $brand)->forMonth($year, $month);
 
@@ -56,36 +44,88 @@ class MappingLocationController extends Controller
             'cost' => (int) (clone $base)->sum('event_cost'),
         ];
 
-        $items = (clone $base)
+        $items = $this->filteredQuery($f)
             ->with(['kecamatan.kabupaten', 'category', 'dealer:id,name,code'])
-            ->when($kabId, fn ($qq) => $qq->whereHas('kecamatan', fn ($k) => $k->where('kabupaten_id', $kabId)))
-            ->when($type, fn ($qq) => $qq->where('event_type', $type->value))
-            ->when($q !== '', fn ($qq) => $qq->where(fn ($w) => $w
-                ->where('event_name', 'like', "%{$q}%")
-                ->orWhere('dealer_name', 'like', "%{$q}%")
-                ->orWhere('kecamatan_name', 'like', "%{$q}%")))
-            ->orderBy('source_row')->orderBy('id')
             ->paginate(50)->withQueryString();
 
-        return view('mapping-location.index', [
-            'brand' => $brand,
-            'periode' => $periode,
+        $kabupatens = Kabupaten::query()->orderBy('code')->get();
+
+        return view('mapping-location.index', $f + [
             'periodLabel' => Carbon::create($year, $month, 1)->locale('id')->translatedFormat('F Y'),
-            'year' => $year,
-            'month' => $month,
-            'periods' => $periods,
             'importCounts' => BtlEvent::query()->where('brand', $brand)->where('source', 'import')
                 ->selectRaw('year, month, COUNT(*) as total')->groupBy('year', 'month')->get()
                 ->mapWithKeys(fn ($p) => [sprintf('%04d-%02d', $p->year, $p->month) => (int) $p->total]),
-            'kabupatens' => Kabupaten::query()->orderBy('code')->get(),
-            'kabId' => $kabId,
-            'type' => $type,
+            'kabupatens' => $kabupatens,
             'types' => EventType::forBrand($brand),
-            'q' => $q,
             'summary' => $summary,
             'items' => $items,
             'hasHeatmap' => HeatmapPeriod::query()->where('year', $year)->where('month', $month)->exists(),
+            // Pilihan form input manual
+            'dealerNames' => Dealer::query()->orderBy('name')->pluck('name'),
+            'kecamatanOptions' => Kecamatan::query()->with('kabupaten')->get()
+                ->sortBy(fn ($k) => [$k->kabupaten->code, $k->name])
+                ->groupBy(fn ($k) => $k->kabupaten->display_name)
+                ->map(fn ($list) => $list->pluck('name', 'id')),
         ]);
+    }
+
+    public function store(BtlEventRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        [$year, $month] = array_map('intval', explode('-', $data['periode']));
+
+        $event = new BtlEvent([
+            'brand' => $data['brand'],
+            'year' => $year,
+            'month' => $month,
+            'provinsi' => 'Banten',
+            'source' => 'manual',
+            'created_by' => $request->user()->id,
+        ]);
+        $this->fillAndSave($event, $data);
+
+        ActivityLogger::log('create', "Input manual titik BTL \"{$event->event_name}\" ({$event->brand} {$event->period_label}).", $event);
+
+        return redirect()->route('mapping-location.index', ['brand' => $event->brand, 'periode' => $data['periode']])
+            ->with('status', "Titik \"{$event->event_name}\" ditambahkan." . $this->locationNote($event));
+    }
+
+    public function update(BtlEventRequest $request, BtlEvent $event): RedirectResponse
+    {
+        $this->fillAndSave($event, $request->validated());
+
+        ActivityLogger::log('update', "Mengubah titik BTL \"{$event->event_name}\" ({$event->brand} {$event->period_label}).", $event);
+
+        return back()->with('status', "Titik \"{$event->event_name}\" diperbarui." . $this->locationNote($event));
+    }
+
+    /** Ekspor titik sesuai filter yang sedang aktif (format sama dengan template, bisa diimpor ulang). */
+    public function export(Request $request): BinaryFileResponse
+    {
+        $f = $this->filters($request);
+        $events = $this->filteredQuery($f)->with(['kecamatan.kabupaten', 'category'])->get();
+
+        $rows = $events->map(fn (BtlEvent $e) => [
+            $e->year, $e->month, $e->event_name, $e->sub_category, $e->dealer_code, $e->dealer_name,
+            $e->integrated_btl, $e->duration, $e->loc_status, $e->provinsi, $e->kabupaten_name, $e->kecamatan_name, $e->kelurahan,
+            $e->latitude, $e->longitude, $e->visitors, $e->spk, $e->riding_test,
+            $e->unit_entry, $e->pit, $e->mekanik, $e->event_cost, $e->category_market, $e->avg_vol_market,
+            $e->market_share, $e->density, $e->prospek, $e->deal, $e->event_type->label(),
+            $e->kecamatan?->name, $e->kecamatan?->kabupaten->display_name, $e->category?->name,
+            match ($e->location_source) { 'poligon' => 'Poligon', 'nama' => 'Nama kecamatan', default => 'Belum terhubung' },
+            $e->source === 'manual' ? 'Manual' : 'Impor',
+        ]);
+
+        $headers = array_merge(BtlEventParser::TEMPLATE_HEADERS, ['Kecamatan (Peta)', 'Kab/Kota (Peta)', 'Kategori Area', 'Sumber Lokasi', 'Sumber Data']);
+        $path = SimpleXlsxWriter::write('Titik BTL', $headers, $rows,
+            array_map(fn ($h) => max(12, min(28, mb_strlen($h) + 4)), $headers));
+
+        $name = sprintf('Titik_BTL_%s_%s.xlsx', ucfirst($f['brand']), $f['periode']);
+        ActivityLogger::log('export', "Ekspor {$events->count()} titik BTL {$f['brand']} {$f['periode']} (Excel).");
+
+        return response()->download($path, $name, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ])->deleteFileAfterSend();
     }
 
     public function template(Request $request): BinaryFileResponse
@@ -194,5 +234,91 @@ class MappingLocationController extends Controller
         ActivityLogger::log('delete', "Menghapus {$count} titik BTL sekaligus.");
 
         return back()->with('status', "{$count} titik dihapus.");
+    }
+
+    /** Merek, periode & filter dari query string (dipakai daftar dan ekspor). */
+    private function filters(Request $request): array
+    {
+        $brand = $request->query('brand') === 'yamaha' ? 'yamaha' : 'honda';
+
+        // Periode yang punya data untuk merek ini: "2026-10" => jumlah titik
+        $periods = BtlEvent::query()->where('brand', $brand)
+            ->selectRaw('year, month, COUNT(*) as total')
+            ->groupBy('year', 'month')->orderByDesc('year')->orderByDesc('month')->get()
+            ->mapWithKeys(fn ($p) => [sprintf('%04d-%02d', $p->year, $p->month) => (int) $p->total]);
+
+        $periode = (string) $request->query('periode', '');
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periode)) {
+            $periode = $periods->keys()->first() ?? now()->format('Y-m');
+        }
+        [$year, $month] = array_map('intval', explode('-', $periode));
+
+        $type = EventType::tryFrom((string) $request->query('type'));
+
+        return [
+            'brand' => $brand,
+            'periods' => $periods,
+            'periode' => $periode,
+            'year' => $year,
+            'month' => $month,
+            'kabId' => $request->integer('kab') ?: null,
+            'type' => $type && in_array($type, EventType::forBrand($brand), true) ? $type : null,
+            'q' => mb_substr(trim((string) $request->query('q', '')), 0, 100),
+        ];
+    }
+
+    private function filteredQuery(array $f): Builder
+    {
+        return BtlEvent::query()->where('brand', $f['brand'])->forMonth($f['year'], $f['month'])
+            ->when($f['kabId'], fn ($qq) => $qq->whereHas('kecamatan', fn ($k) => $k->where('kabupaten_id', $f['kabId'])))
+            ->when($f['type'], fn ($qq) => $qq->where('event_type', $f['type']->value))
+            ->when($f['q'] !== '', fn ($qq) => $qq->where(fn ($w) => $w
+                ->where('event_name', 'like', '%' . $f['q'] . '%')
+                ->orWhere('dealer_name', 'like', '%' . $f['q'] . '%')
+                ->orWhere('kecamatan_name', 'like', '%' . $f['q'] . '%')))
+            ->orderBy('source_row')->orderBy('id');
+    }
+
+    /** Isi field dari form, cocokkan dealer & kecamatan ke master, lalu hitung lokasi dari Data Heatmap. */
+    private function fillAndSave(BtlEvent $event, array $data): void
+    {
+        $fields = ['event_type', 'event_name', 'sub_category', 'dealer_code', 'dealer_name', 'integrated_btl', 'duration',
+            'loc_status', 'kelurahan', 'latitude', 'longitude', 'event_cost', 'category_market', 'avg_vol_market',
+            'market_share', 'density', ...BtlEventRequest::INT_FIELDS];
+        foreach ($fields as $f) {
+            $v = $data[$f] ?? null;
+            $event->{$f} = $v === '' ? null : $v;
+        }
+        $event->dealer_code = $event->dealer_code ? strtoupper($event->dealer_code) : null;
+        $event->coordinates_swapped = false;
+
+        // Dealer: cocokkan kode dulu, lalu nama.
+        $norm = fn (?string $s) => trim(preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower((string) $s)) ?? '');
+        $event->dealer_id = null;
+        if ($event->dealer_code || $event->dealer_name) {
+            $dealers = Dealer::query()->get(['id', 'code', 'name']);
+            $event->dealer_id = ($event->dealer_code ? $dealers->first(fn ($d) => $d->code && strtoupper($d->code) === $event->dealer_code)?->id : null)
+                ?? ($event->dealer_name ? $dealers->first(fn ($d) => $norm($d->name) === $norm($event->dealer_name))?->id : null);
+        }
+
+        // Kecamatan dipilih dari master → nama ikut disimpan (dipakai bila titik di luar poligon).
+        if (! empty($data['kecamatan_id'])) {
+            $kec = Kecamatan::query()->with('kabupaten')->find($data['kecamatan_id']);
+            $event->kecamatan_name = $kec->name;
+            $event->kabupaten_name = $kec->kabupaten->display_name;
+        }
+
+        $event->fill((new BtlEventLocator($event->year, $event->month))
+            ->locate((float) $event->latitude, (float) $event->longitude, $event->kecamatan_name, $event->kabupaten_name));
+        $event->save();
+    }
+
+    private function locationNote(BtlEvent $event): string
+    {
+        return match ($event->location_source) {
+            'poligon' => ' Lokasi terhubung lewat poligon Data Heatmap.',
+            'nama' => ' Titik di luar poligon Data Heatmap; kecamatan dicocokkan dari nama.',
+            default => ' ⚠ Titik belum terhubung ke kecamatan: periksa koordinat atau pilih Kecamatan.',
+        };
     }
 }

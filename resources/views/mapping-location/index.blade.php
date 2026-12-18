@@ -13,10 +13,35 @@
         'open' => $errors->import->any() || $errors->hasAny(['file', 'month', 'year']) || $summary['total'] === 0,
     ];
     $pageIds = $items->pluck('id');
+
+    // Form input manual / edit
+    $formFields = ['event_type', 'event_name', 'sub_category', 'dealer_name', 'dealer_code', 'kecamatan_id', 'kelurahan',
+        'latitude', 'longitude', 'duration', 'integrated_btl', 'loc_status', 'visitors', 'spk', 'riding_test', 'unit_entry',
+        'pit', 'mekanik', 'prospek', 'deal', 'event_cost', 'category_market', 'avg_vol_market', 'market_share', 'density'];
+    $blank = array_fill_keys($formFields, '');
+    $blank['event_type'] = $types[0]->value;
+    $old = [];
+    foreach ($formFields as $fld) {
+        $old[$fld] = (string) old($fld, $blank[$fld]);
+    }
+    $formInit = [
+        'open' => $errors->hasAny($formFields),
+        'mode' => old('_mode', 'create'),
+        'id' => old('_id'),
+        'blank' => $blank,
+        'f' => $old,
+        'storeUrl' => route('mapping-location.store'),
+        'updateUrl' => route('mapping-location.update', ['event' => '__ID__']),
+    ];
+    $numberFields = ['visitors' => 'Jumlah Pengunjung', 'spk' => 'Jumlah Penjualan (SPK)', 'riding_test' => 'Peserta Riding Test',
+        'unit_entry' => 'Unit Entry', 'pit' => 'Jumlah PIT', 'mekanik' => 'Jumlah Mekanik', 'prospek' => 'Prospek', 'deal' => 'Deal'];
+    $textFields = ['duration' => 'Duration', 'integrated_btl' => 'Integrated BTL', 'loc_status' => 'Loc Status',
+        'category_market' => 'Category Market', 'market_share' => 'Market Share', 'density' => 'Density'];
+    $input = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
 @endphp
 
 @section('content')
-<div class="space-y-4">
+<div class="space-y-4" x-data="crudPage(@js($formInit), @js($pageIds))">
 
     {{-- Tab merek --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -27,6 +52,13 @@
                     {{ $key === 'honda' ? '🔴' : '🔵' }} Titik {{ $label }}
                 </a>
             @endforeach
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+            <button type="button" @click="create()"
+                    class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">+ Input Titik Manual</button>
+            <a href="{{ route('mapping-location.export', array_filter(['brand' => $brand, 'periode' => $periode, 'kab' => $kabId, 'type' => $type?->value, 'q' => $q])) }}"
+               class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">⇩ Ekspor Excel</a>
         </div>
 
         <form method="GET" class="flex items-center gap-2 text-sm">
@@ -163,7 +195,7 @@
     </div>
 
     {{-- Daftar titik --}}
-    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm" x-data="{ selected: [], ids: @js($pageIds) }">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <h2 class="font-bold">Daftar Titik {{ \App\Models\BtlEvent::BRANDS[$brand] }} · {{ $periodLabel }}</h2>
             <form method="GET" class="flex flex-wrap gap-2 text-sm">
@@ -194,8 +226,7 @@
             <template x-for="id in selected" :key="id"><input type="hidden" name="ids[]" :value="id"></template>
             <div class="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                 <label class="flex items-center gap-2">
-                    <input type="checkbox" :checked="ids.length && selected.length === ids.length"
-                           @change="selected = selected.length === ids.length ? [] : [...ids]" class="rounded border-slate-300">
+                    <input type="checkbox" :checked="allSelected()" @change="toggleAll()" class="rounded border-slate-300">
                     Pilih semua di halaman ini ({{ $items->count() }})
                 </label>
                 <button class="rounded-lg border border-red-200 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40"
@@ -261,12 +292,22 @@
                             </td>
                             <td class="whitespace-nowrap px-3 py-3 text-right">{{ $item->visitors ?? '–' }} / {{ $item->spk ?? '–' }}</td>
                             <td class="whitespace-nowrap px-3 py-3 text-right">{{ $item->event_cost !== null ? 'Rp ' . number_format($item->event_cost, 0, ',', '.') : '–' }}</td>
-                            <td class="px-3 py-3 text-right">
-                                <form method="POST" action="{{ route('mapping-location.destroy', $item) }}"
-                                      onsubmit="return confirm(@js('Hapus titik ' . $item->event_name . '?'))">
-                                    @csrf @method('DELETE')
-                                    <button class="rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Delete</button>
-                                </form>
+                            <td class="px-3 py-3">
+                                @php
+                                    $editData = ['kecamatan_id' => (string) $item->kecamatan_id, 'event_type' => $item->event_type->value];
+                                    foreach (array_diff($formFields, ['kecamatan_id', 'event_type']) as $fld) {
+                                        $editData[$fld] = (string) $item->{$fld};
+                                    }
+                                @endphp
+                                <div class="flex justify-end gap-1">
+                                    <button type="button" @click="edit({{ $item->id }}, @js($editData))"
+                                            class="rounded-lg px-2 py-1 text-xs font-semibold text-blue-600 hover:bg-blue-50">Edit</button>
+                                    <form method="POST" action="{{ route('mapping-location.destroy', $item) }}"
+                                          onsubmit="return confirm(@js('Hapus titik ' . $item->event_name . '?'))">
+                                        @csrf @method('DELETE')
+                                        <button class="rounded-lg px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50">Delete</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -277,6 +318,142 @@
         </div>
 
         <div class="mt-4">{{ $items->links() }}</div>
+    </div>
+
+    {{-- Pop-up input manual / edit titik --}}
+    <div x-show="open" x-cloak class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-900/50 p-4"
+         @keydown.escape.window="open = false">
+        <div class="my-6 w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl" @click.outside="open = false">
+            <div class="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
+                <h3 class="font-semibold">
+                    <span x-text="mode === 'create' ? 'Input Titik Manual' : 'Edit Titik'"></span>
+                    · {{ \App\Models\BtlEvent::BRANDS[$brand] }} {{ $periodLabel }}
+                </h3>
+                <button type="button" @click="open = false" class="text-slate-300 hover:text-white" aria-label="Tutup">✕</button>
+            </div>
+
+            <form method="POST" :action="action()" class="space-y-5 px-5 py-5">
+                @csrf
+                <template x-if="mode === 'edit'"><input type="hidden" name="_method" value="PUT"></template>
+                <input type="hidden" name="_mode" :value="mode">
+                <input type="hidden" name="_id" :value="id">
+                <input type="hidden" name="brand" value="{{ $brand }}">
+                <input type="hidden" name="periode" value="{{ $periode }}">
+
+                @if ($errors->hasAny($formFields))
+                    <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                        <ul class="list-disc space-y-0.5 ps-5">
+                            @foreach ($formFields as $fld)
+                                @foreach ($errors->get($fld) as $e)<li>{{ $e }}</li>@endforeach
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                {{-- Event --}}
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <label class="block text-sm">
+                        <span class="font-medium">Type Event <span class="text-red-600">*</span></span>
+                        <select name="event_type" x-model="f.event_type" class="{{ $input }}">
+                            @foreach ($types as $t)<option value="{{ $t->value }}">{{ $t->label() }}</option>@endforeach
+                        </select>
+                    </label>
+                    <label class="block text-sm sm:col-span-2">
+                        <span class="font-medium">Event Name <span class="text-red-600">*</span></span>
+                        <input name="event_name" x-model="f.event_name" required maxlength="255" class="{{ $input }}">
+                    </label>
+                    <label class="block text-sm">
+                        <span class="font-medium">Sub Category Program</span>
+                        <input name="sub_category" x-model="f.sub_category" maxlength="100" class="{{ $input }}">
+                    </label>
+                    <label class="block text-sm">
+                        <span class="font-medium">Dealer Name</span>
+                        <input name="dealer_name" x-model="f.dealer_name" list="dealer-list" maxlength="255" class="{{ $input }}">
+                        <datalist id="dealer-list">
+                            @foreach ($dealerNames as $dn)<option value="{{ $dn }}"></option>@endforeach
+                        </datalist>
+                    </label>
+                    <label class="block text-sm">
+                        <span class="font-medium">Dealer Code</span>
+                        <input name="dealer_code" x-model="f.dealer_code" maxlength="20" class="{{ $input }}">
+                    </label>
+                </div>
+
+                {{-- Lokasi --}}
+                <fieldset class="rounded-xl border border-slate-200 p-4">
+                    <legend class="px-1 text-sm font-semibold text-slate-700">Lokasi</legend>
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <label class="block text-sm sm:col-span-3">
+                            <span class="font-medium">Tempel koordinat dari Google Maps</span>
+                            <input type="text" placeholder="contoh: -6.17756, 106.299506" class="{{ $input }}"
+                                   @input="const m = $event.target.value.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+                                           if (m) { let a = m[1], b = m[2]; if (Math.abs(a) > 90) [a, b] = [b, a]; f.latitude = a; f.longitude = b; }">
+                            <span class="text-xs text-slate-500">Otomatis mengisi Latitude & Longitude (urutan tertukar dikoreksi).</span>
+                        </label>
+                        <label class="block text-sm">
+                            <span class="font-medium">Latitude <span class="text-red-600">*</span></span>
+                            <input name="latitude" x-model="f.latitude" required inputmode="decimal" placeholder="-6.xxxxx" class="{{ $input }}">
+                        </label>
+                        <label class="block text-sm">
+                            <span class="font-medium">Longitude <span class="text-red-600">*</span></span>
+                            <input name="longitude" x-model="f.longitude" required inputmode="decimal" placeholder="106.xxxxx" class="{{ $input }}">
+                        </label>
+                        <label class="block text-sm">
+                            <span class="font-medium">Kelurahan / Desa</span>
+                            <input name="kelurahan" x-model="f.kelurahan" maxlength="255" class="{{ $input }}">
+                        </label>
+                        <label class="block text-sm sm:col-span-3">
+                            <span class="font-medium">Kecamatan</span>
+                            <select name="kecamatan_id" x-model="f.kecamatan_id" class="{{ $input }}">
+                                <option value="">— Otomatis dari poligon Data Heatmap —</option>
+                                @foreach ($kecamatanOptions as $kabName => $list)
+                                    <optgroup label="{{ $kabName }}">
+                                        @foreach ($list as $kecId => $kecName)<option value="{{ $kecId }}">{{ $kecName }}</option>@endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                            <span class="text-xs text-slate-500">Kecamatan & kategori area diambil dari poligon tempat titik berada. Pilihan ini dipakai bila titik di luar semua poligon.</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                {{-- Hasil & biaya --}}
+                <div class="grid gap-4 sm:grid-cols-4">
+                    @foreach ($numberFields as $fld => $label)
+                        <label class="block text-sm">
+                            <span class="font-medium">{{ $label }}</span>
+                            <input type="number" name="{{ $fld }}" x-model="f.{{ $fld }}" min="0" step="1" class="{{ $input }}">
+                        </label>
+                    @endforeach
+                    <label class="block text-sm sm:col-span-2">
+                        <span class="font-medium">Event Cost (Rp)</span>
+                        <input type="number" name="event_cost" x-model="f.event_cost" min="0" step="1" class="{{ $input }}">
+                    </label>
+                    <label class="block text-sm sm:col-span-2">
+                        <span class="font-medium">Avg Vol Market</span>
+                        <input name="avg_vol_market" x-model="f.avg_vol_market" inputmode="decimal" class="{{ $input }}">
+                    </label>
+                </div>
+
+                {{-- Detail lain --}}
+                <details class="rounded-xl border border-slate-200 p-4" @if ($errors->hasAny(array_keys($textFields))) open @endif>
+                    <summary class="cursor-pointer text-sm font-semibold text-slate-700">Detail lain (opsional)</summary>
+                    <div class="mt-3 grid gap-4 sm:grid-cols-3">
+                        @foreach ($textFields as $fld => $label)
+                            <label class="block text-sm">
+                                <span class="font-medium">{{ $label }}</span>
+                                <input name="{{ $fld }}" x-model="f.{{ $fld }}" maxlength="100" class="{{ $input }}">
+                            </label>
+                        @endforeach
+                    </div>
+                </details>
+
+                <div class="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                    <button type="button" @click="open = false" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Batal</button>
+                    <button class="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Simpan</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 @endsection

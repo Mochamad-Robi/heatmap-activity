@@ -86,6 +86,9 @@ Route::middleware('auth')->group(function () {
         Route::post('/relocate', [MappingLocationController::class, 'relocate'])->name('relocate');
         Route::post('/bulk-destroy', [MappingLocationController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::delete('/{event}', [MappingLocationController::class, 'destroy'])->name('destroy');
+        Route::get('/export', [MappingLocationController::class, 'export'])->name('export');
+        Route::post('/', [MappingLocationController::class, 'store'])->name('store');
+        Route::put('/{event}', [MappingLocationController::class, 'update'])->name('update');
     });
         Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
