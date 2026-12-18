@@ -31,7 +31,7 @@ enum Role: string
     {
         return match ($menu) {
             'dashboard', 'profile' => true,
-            'data-market', 'data-wilayah', 'mapping-location' => in_array($this, [self::SuperAdmin, self::Admin], true),
+            'data-market', 'data-wilayah', 'mapping-location', 'laporan' => in_array($this, [self::SuperAdmin, self::Admin], true),
             'master-role', 'log-activity' => $this === self::SuperAdmin,
             default => false,
         };

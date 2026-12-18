@@ -7,6 +7,7 @@
         'mapping-location' => 'M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
         'master-role' => 'M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z',
         'log-activity' => 'M3 12h4l3 8 4-16 3 8h4',
+        'laporan' => 'M9 17V11M13 17V7M17 17v-4M4 21h16M4 3v18',
         'profile' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
     ];
     $sections = [
@@ -17,6 +18,7 @@
             ['mapping-location', '3. Mapping Location', 'mapping-location.index'],
             ['master-role', '4. Master Role', 'master-role.index'],
         ],
+        'Laporan' => [['laporan', '5. Laporan', 'laporan.show']],
         'Super Admin' => [['log-activity', 'Log Activity', 'log-activity.index']],
         'Akun Saya' => [['profile', 'Profile & Edit Akun', 'profile']],
     ];
