@@ -91,14 +91,14 @@ class BtlEventLocator
 
     private function byName(?string $kecamatanName, ?string $kabupatenName): ?int
     {
-        $kec = Kecamatan::normalizeName($kecamatanName);
+        $kec = Kecamatan::matchKey($kecamatanName);
         if ($kec === '') {
             return null;
         }
         if ($this->kecByKab === null) {
             $this->kecByKab = $this->kecByName = [];
             foreach (Kecamatan::query()->get(['id', 'kabupaten_id', 'name']) as $k) {
-                $n = Kecamatan::normalizeName($k->name);
+                $n = Kecamatan::matchKey($k->name);
                 $this->kecByKab[$k->kabupaten_id][$n] = $k->id;
                 $this->kecByName[$n][] = $k->id;
             }

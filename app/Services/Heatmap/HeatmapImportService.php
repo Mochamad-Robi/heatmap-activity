@@ -54,7 +54,7 @@ class HeatmapImportService
         $kecByKab = [];
         $kecByName = [];
         foreach (Kecamatan::query()->get(['id', 'kabupaten_id', 'name']) as $k) {
-            $norm = Kecamatan::normalizeName($k->name);
+            $norm = Kecamatan::matchKey($k->name);
             $kecByKab[$k->kabupaten_id][$norm] = $k->id;
             $kecByName[$norm][] = $k->id;
         }
@@ -66,7 +66,7 @@ class HeatmapImportService
         $unmatchedCat = [];
 
         foreach ($parsed->regions as $r) {
-            $kecName = Kecamatan::normalizeName($r['kecamatan']);
+            $kecName = Kecamatan::matchKey($r['kecamatan']);
             $kabId = $kabMap[$this->normKab((string) $r['kabupaten'])] ?? null;
 
             $kecId = $kabId

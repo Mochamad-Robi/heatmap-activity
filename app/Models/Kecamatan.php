@@ -58,4 +58,11 @@ class Kecamatan extends Model
     {
         return mb_strtoupper(trim(preg_replace('/\s+/u', ' ', (string) $name) ?? ''));
     }
+
+    
+    /** Kunci pencocokan nama: huruf besar tanpa spasi/tanda baca ("Curug Bitung" = "CURUGBITUNG"). */
+    public static function matchKey(?string $name): string
+    {
+        return preg_replace('/[^A-Z0-9]/', '', mb_strtoupper((string) $name)) ?? '';
+    }
 }

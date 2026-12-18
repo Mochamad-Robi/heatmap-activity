@@ -117,6 +117,28 @@ class BtlEventParser
             throw new XlsxException(['Kolom wajib tidak ditemukan di baris pertama: ' . implode(', ', $missing) . '. Gunakan tombol Template.']);
         }
 
+         // Bila seluruh file berisi satu periode yang berbeda dari pilihan form, cukup satu pesan yang jelas.
+        if (isset($colOf['year'], $colOf['month'])) {
+            $filePeriods = [];
+            foreach ($rows as $cells) {
+                $y = $this->toInt($cells[$colOf['year']] ?? null);
+                $m = $this->toInt($cells[$colOf['month']] ?? null);
+                if ($y !== null && $m !== null) {
+                    $filePeriods[sprintf('%04d-%02d', $y, $m)] = [$y, $m];
+                }
+            }
+            if (count($filePeriods) === 1) {
+                [$fy, $fm] = reset($filePeriods);
+                if ($fy !== $year || $fm !== $month) {
+                    $names = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    throw new XlsxException([sprintf(
+                        'File ini berisi data %s %d (Prop Year/Month), tetapi periode yang dipilih %s %d. Ubah Bulan/Tahun di form menjadi %s %d lalu impor lagi.',
+                        $names[$fm - 1] ?? $fm, $fy, $names[$month - 1], $year, $names[$fm - 1] ?? $fm, $fy
+                    )]);
+                }
+            }
+        }
+
         $allowedTypes = EventType::forBrand($brand);
         $out = [];
         $errors = [];
