@@ -12,6 +12,7 @@ use App\Http\Controllers\Wilayah\DealerController;
 use App\Http\Controllers\Wilayah\AreaCategoryController;
 use App\Http\Controllers\Wilayah\HeatmapController;
 use App\Http\Controllers\MappingLocationController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -30,7 +31,7 @@ Route::middleware('auth')->group(function () {
     // Halaman sementara: diganti di tahap masing-masing.
     $soon = fn (string $title, string $stage) => fn () => view('pages.placeholder', ['title' => $title, 'stage' => $stage]);
 
-    Route::get('/dashboard', $soon('Dashboard', 'Tahap 7'))->middleware('menu:dashboard')->name('dashboard');
+        Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('menu:dashboard')->name('dashboard');
         Route::middleware('menu:profile')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
