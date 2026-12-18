@@ -6,6 +6,7 @@ use App\Enums\EventType;
 use App\Models\Dealer;
 use App\Models\Kabupaten;
 use App\Models\Kecamatan;
+use App\Services\Dashboard\DashboardDetailService;
 use App\Services\Dashboard\DashboardFilters;
 use App\Services\Dashboard\DashboardService;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class DashboardController extends Controller
     {
         $f = DashboardFilters::fromRequest($request, $request->user());
         $service = new DashboardService($f);
+        $detail = new DashboardDetailService($f);
         $period = $f->heatmapPeriod();
 
         return view('dashboard.index', [
@@ -25,6 +27,16 @@ class DashboardController extends Controller
             'period' => $period,
             'summary' => $service->categorySummary($period),
             'recap' => $service->brandRecap(),
+            // Bagian bawah (Tahap 7c)
+            'wilayah' => $detail->wilayahTable($period),
+            'kabCards' => $detail->kabupatenCards($period),
+            'prospekHigh' => $detail->eventsByProspek('desc'),
+            'prospekLow' => $detail->eventsByProspek('asc'),
+            'chartData' => [
+                'month' => $f->month,
+                'brand' => $detail->monthlyBrand(),
+                'category' => $detail->monthlyCategory(),
+            ],
             // Pilihan filter
             'years' => DashboardFilters::availableYears(),
             'kabupatens' => Kabupaten::query()->orderBy('code')->get(),

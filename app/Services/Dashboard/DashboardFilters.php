@@ -26,6 +26,12 @@ class DashboardFilters
     ) {
     }
 
+  /** Salinan filter dengan bulan berbeda (0 = semua bulan), dipakai grafik bulanan. */
+    public function withMonth(int $month): self
+    {
+        return new self($this->year, $month, $this->kabId, $this->kecId, $this->dealerId, $this->type, $this->dealerDefault);
+    }
+
     public static function fromRequest(Request $request, User $user): self
     {
         $years = self::availableYears();

@@ -13,6 +13,7 @@ use App\Http\Controllers\Wilayah\AreaCategoryController;
 use App\Http\Controllers\Wilayah\HeatmapController;
 use App\Http\Controllers\MappingLocationController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardMapController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -32,6 +33,8 @@ Route::middleware('auth')->group(function () {
     $soon = fn (string $title, string $stage) => fn () => view('pages.placeholder', ['title' => $title, 'stage' => $stage]);
 
         Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('menu:dashboard')->name('dashboard');
+        Route::get('/dashboard/map-data', [DashboardMapController::class, 'data'])->middleware('menu:dashboard')->name('dashboard.map');
+        Route::post('/dashboard/region-color/{region}', [DashboardMapController::class, 'color'])->middleware('menu:data-wilayah')->name('dashboard.region-color');
         Route::middleware('menu:profile')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
