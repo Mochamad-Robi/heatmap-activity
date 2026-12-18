@@ -166,7 +166,7 @@
                                                 </button>
                                             </form>
                                             <form method="POST" action="{{ route('master-role.destroy', $u) }}"
-                                                onsubmit="return confirm('Hapus pengguna {{ e($u->name) }}? Riwayat aktivitasnya tetap tersimpan.')">
+                                                onsubmit="return confirm(@js('Hapus pengguna ' . $u->name . '? Riwayat aktivitasnya tetap tersimpan.'))">
                                                 @csrf @method('DELETE')
                                                 <button
                                                     class="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50">Hapus</button>

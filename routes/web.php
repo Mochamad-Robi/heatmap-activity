@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\MarketReferenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -29,7 +30,13 @@ Route::middleware('auth')->group(function () {
         Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
     });
 
-    Route::get('/data-market', $soon('Data Market', 'Tahap 4'))->middleware('menu:data-market')->name('data-market.index');
+        Route::prefix('data-market')->name('data-market.')->middleware('menu:data-market')->group(function () {
+        Route::get('/', [MarketReferenceController::class, 'index'])->name('index');
+        Route::post('/', [MarketReferenceController::class, 'store'])->name('store');
+        Route::post('/bulk-delete', [MarketReferenceController::class, 'bulkDestroy'])->name('bulk-destroy');
+        Route::put('/{reference}', [MarketReferenceController::class, 'update'])->name('update');
+        Route::delete('/{reference}', [MarketReferenceController::class, 'destroy'])->name('destroy');
+    });
     Route::get('/data-wilayah', $soon('Data Wilayah', 'Tahap 5'))->middleware('menu:data-wilayah')->name('data-wilayah.index');
     Route::get('/mapping-location', $soon('Mapping Location Event', 'Tahap 6'))->middleware('menu:mapping-location')->name('mapping-location.index');
         Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {
