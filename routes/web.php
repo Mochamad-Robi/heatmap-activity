@@ -8,6 +8,9 @@ use App\Http\Controllers\MarketReferenceController;
 use App\Http\Controllers\Wilayah\KabupatenController;
 use App\Http\Controllers\Wilayah\KecamatanController;
 use App\Http\Controllers\Wilayah\KecamatanImportController;
+use App\Http\Controllers\Wilayah\DealerController;
+use App\Http\Controllers\Wilayah\AreaCategoryController;
+use App\Http\Controllers\Wilayah\HeatmapController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -50,7 +53,6 @@ Route::middleware('auth')->group(function () {
         Route::put('/kabupaten/{kabupaten}', [KabupatenController::class, 'update'])->name('kabupaten.update');
         Route::delete('/kabupaten/{kabupaten}', [KabupatenController::class, 'destroy'])->name('kabupaten.destroy');
 
-        // Tab berikutnya (sementara)
         // Tab Kecamatan
         Route::get('/kecamatan', [KecamatanController::class, 'index'])->name('kecamatan.index');
         Route::get('/kecamatan/template', [KecamatanImportController::class, 'template'])->name('kecamatan.template');
@@ -59,9 +61,21 @@ Route::middleware('auth')->group(function () {
         Route::post('/kecamatan/bulk-delete', [KecamatanController::class, 'bulkDestroy'])->name('kecamatan.bulk-destroy');
         Route::put('/kecamatan/{kecamatan}', [KecamatanController::class, 'update'])->name('kecamatan.update');
         Route::delete('/kecamatan/{kecamatan}', [KecamatanController::class, 'destroy'])->name('kecamatan.destroy');
-        Route::get('/dealer', $soon('Data Dealer', 'Tahap 5c'))->name('dealer.index');
-        Route::get('/poligon', $soon('Data Poligon', 'Tahap 5d'))->name('poligon.index');
-        Route::get('/heatmap', $soon('Data Heatmap', 'Tahap 5e'))->name('heatmap.index');
+        // Tab Dealer
+        Route::get('/dealer', [DealerController::class, 'index'])->name('dealer.index');
+        Route::post('/dealer', [DealerController::class, 'store'])->name('dealer.store');
+        Route::post('/dealer/bulk-delete', [DealerController::class, 'bulkDestroy'])->name('dealer.bulk-destroy');
+        Route::put('/dealer/{dealer}', [DealerController::class, 'update'])->name('dealer.update');
+        Route::delete('/dealer/{dealer}', [DealerController::class, 'destroy'])->name('dealer.destroy');
+        // Tab Poligon (kategori area + warna)
+        Route::get('/poligon', [AreaCategoryController::class, 'index'])->name('poligon.index');
+        Route::post('/poligon', [AreaCategoryController::class, 'store'])->name('poligon.store');
+        Route::put('/poligon/{category}', [AreaCategoryController::class, 'update'])->name('poligon.update');
+        Route::delete('/poligon/{category}', [AreaCategoryController::class, 'destroy'])->name('poligon.destroy');
+        // Tab Heatmap (impor KML per bulan)
+        Route::get('/heatmap', [HeatmapController::class, 'index'])->name('heatmap.index');
+        Route::post('/heatmap', [HeatmapController::class, 'store'])->name('heatmap.store');
+        Route::delete('/heatmap/{period}', [HeatmapController::class, 'destroy'])->name('heatmap.destroy');
     });
     Route::get('/mapping-location', $soon('Mapping Location Event', 'Tahap 6'))->middleware('menu:mapping-location')->name('mapping-location.index');
         Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {

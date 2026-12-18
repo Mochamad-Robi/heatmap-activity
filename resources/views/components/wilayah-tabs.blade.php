@@ -5,8 +5,8 @@
         'kabupaten' => ['Data Kabupaten', 'data-wilayah.kabupaten.index', \App\Models\Kabupaten::count()],
         'kecamatan' => ['Data Kecamatan', 'data-wilayah.kecamatan.index', \App\Models\Kecamatan::count()],
         'dealer' => ['Data Dealer', 'data-wilayah.dealer.index', \App\Models\Dealer::count()],
-        'poligon' => ['Data Poligon', 'data-wilayah.poligon.index', null],
-        'heatmap' => ['Data Heatmap', 'data-wilayah.heatmap.index', null],
+        'poligon' => ['Data Poligon', 'data-wilayah.poligon.index', \App\Models\AreaCategory::count()],
+        'heatmap' => ['Data Heatmap', 'data-wilayah.heatmap.index', \App\Models\HeatmapPeriod::count()],
     ];
 @endphp
 <div class="flex flex-col gap-3 rounded-xl bg-white p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
