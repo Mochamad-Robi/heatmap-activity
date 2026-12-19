@@ -64,7 +64,7 @@ class ProfileController extends Controller
 
         $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', 'min:8', 'max:100', 'confirmed', 'different:current_password'],
+            'password' => ['required', 'string', 'max:100', 'confirmed', 'different:current_password', Password::defaults()],
         ], [
             'current_password.required' => 'Password saat ini wajib diisi.',
             'current_password.current_password' => 'Password saat ini salah.',

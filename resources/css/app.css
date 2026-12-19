@@ -12,3 +12,62 @@
 }
 
 [x-cloak] { display: none !important; }
+
+/* ---------- Animasi & efek UI ---------- */
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes float-blob { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(24px, -16px) scale(1.08); } }
+@keyframes ping-soft { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(2.4); opacity: 0; } }
+@keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(260%) skewX(-20deg); } }
+@keyframes spin-in { from { opacity: 0; transform: rotate(-90deg) scale(.6); } to { opacity: 1; transform: none; } }
+
+.anim-fade-up { animation: fade-up .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: var(--d, 0ms); }
+.anim-grow-x { transform-origin: left; animation: grow-x 1s cubic-bezier(.2, .7, .2, 1) both; animation-delay: var(--d, 200ms); }
+.anim-spin-in { animation: spin-in .7s cubic-bezier(.2, .7, .2, 1) both; animation-delay: var(--d, 100ms); }
+.anim-blob { animation: float-blob 10s ease-in-out infinite; }
+
+.lift { transition: transform .2s ease, box-shadow .2s ease; }
+.lift:hover { transform: translateY(-4px); box-shadow: 0 14px 30px -14px rgb(15 23 42 / .35); }
+
+.shine { position: relative; overflow: hidden; }
+.shine::after {
+    content: ''; position: absolute; inset: 0; width: 45%; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent);
+    transform: translateX(-120%) skewX(-20deg);
+}
+.shine:hover::after { animation: shine .9s ease; }
+
+.live-dot { position: relative; display: inline-block; width: .5rem; height: .5rem; border-radius: 9999px; background: currentColor; }
+.live-dot::before { content: ''; position: absolute; inset: 0; border-radius: 9999px; background: currentColor; animation: ping-soft 1.6s ease-out infinite; }
+
+.scrollbar-thin { scrollbar-width: thin; scrollbar-color: rgb(203 213 225) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+    .anim-fade-up, .anim-grow-x, .anim-spin-in, .anim-blob, .live-dot::before { animation: none !important; }
+    .lift:hover { transform: none; }
+}
+
+/* ---------- Loading & pop-up ---------- */
+@keyframes ui-load { 0% { transform: translateX(-100%) scaleX(.3); } 50% { transform: translateX(10%) scaleX(.6); } 100% { transform: translateX(100%) scaleX(.3); } }
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-pop-in { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes ui-icon-in { 0% { transform: scale(.3) rotate(-15deg); } 60% { transform: scale(1.12) rotate(4deg); } 100% { transform: none; } }
+@keyframes ui-splash-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ui-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+.ui-loadbar { background: rgb(254 226 226 / .6); }
+.ui-loadbar-fill { width: 100%; transform-origin: left; animation: ui-load 1.1s ease-in-out infinite; }
+.ui-loadpill { animation: ui-pop-in .2s ease-out both; }
+main.ui-busy { opacity: .55; pointer-events: none; transition: opacity .2s; }
+
+.ui-modal-backdrop { animation: ui-fade-in .18s ease-out both; }
+.ui-modal-panel { animation: ui-pop-in .22s cubic-bezier(.2, .8, .2, 1) both; }
+.ui-modal-icon { animation: ui-icon-in .45s cubic-bezier(.2, .8, .2, 1) .05s both; }
+.ui-modal-out .ui-modal-backdrop, .ui-modal-out .ui-modal-panel { opacity: 0; transition: opacity .18s; }
+
+.ui-splash-bar { transform-origin: left; animation: ui-splash-bar 1s cubic-bezier(.4, 0, .2, 1) both; }
+.ui-breathe { animation: ui-breathe 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-loadbar-fill, .ui-modal-panel, .ui-modal-icon, .ui-splash-bar, .ui-breathe { animation: none !important; }
+}

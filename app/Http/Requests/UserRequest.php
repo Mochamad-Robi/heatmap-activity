@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Rules\Password;
 
 class UserRequest extends FormRequest
 {
@@ -39,7 +40,8 @@ class UserRequest extends FormRequest
             'role' => ['required', new Enum(Role::class)],
             'dealer_id' => ['nullable', 'required_if:role,' . Role::Dealer->value, 'integer', 'exists:dealers,id'],
             'is_active' => ['boolean'],
-            'password' => [$editing ? 'nullable' : 'required', 'string', 'min:8', 'max:100'],
+            // Minimal 10 karakter, huruf besar + kecil + angka (aturan di AppServiceProvider).
+            'password' => [$editing ? 'nullable' : 'required', 'string', 'max:100', Password::defaults()],
         ];
     }
 
@@ -58,7 +60,7 @@ class UserRequest extends FormRequest
             'dealer_id.required_if' => 'Role Dealer wajib memilih nama dealer.',
             'dealer_id.exists' => 'Dealer tidak ditemukan.',
             'password.required' => 'Password wajib diisi untuk pengguna baru.',
-            'password.min' => 'Password minimal 8 karakter.',
+            'password.max' => 'Password maksimal 100 karakter.',
         ];
     }
 }

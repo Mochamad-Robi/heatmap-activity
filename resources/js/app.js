@@ -1,5 +1,7 @@
 import "./bootstrap";
+import "./ui";
 import Alpine from "alpinejs";
+import collapse from "@alpinejs/collapse";
 
 /**
  * Komponen umum halaman CRUD: pop-up tambah/edit + pilih banyak untuk hapus massal.
@@ -37,5 +39,6 @@ Alpine.data("crudPage", (init, allIds = []) => ({
   },
 }));
 
+Alpine.plugin(collapse);
 window.Alpine = Alpine;
 Alpine.start();

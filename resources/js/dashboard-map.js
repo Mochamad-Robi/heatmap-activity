@@ -16,6 +16,21 @@ const num = (n) =>
 const csrf = () =>
   document.querySelector('meta[name="csrf-token"]')?.content ?? "";
 
+async function postJson(url, payload) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-CSRF-TOKEN": csrf(),
+    },
+    body: JSON.stringify(payload),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.message ?? "HTTP " + res.status);
+  return body;
+}
+
 /** Peta GIS Dashboard: basemap, poligon heatmap berwarna, titik Honda/Yamaha, lapisan intensitas. */
 async function initDashboardMap(el) {
   const status = document.getElementById("map-status");
@@ -84,76 +99,130 @@ async function initDashboardMap(el) {
     onEachFeature: (feat, layer) => {
       layer.on("mouseover", () => layer.setStyle({ weight: 3 }));
       layer.on("mouseout", () => layer.setStyle({ weight: 1 }));
-      layer.bindTooltip(esc(feat.properties.name), { sticky: true });
-      layer.bindPopup(() => regionPopup(feat, layer), { minWidth: 230 });
+      layer.bindTooltip(() => esc(feat.properties.name), { sticky: true });
+      layer.bindPopup(() => regionPopup(feat, layer), { minWidth: 260 });
       layer.on("popupclose", () =>
         layer.setStyle(regionStyle(feat.properties)),
       ); // batalkan pratinjau warna
     },
   }).addTo(map);
 
+  function applyProps(p, layer, body) {
+    Object.assign(p, body);
+    layer.setStyle(regionStyle(p));
+  }
+
   function regionPopup(feat, layer) {
     const p = feat.properties;
     const div = document.createElement("div");
     div.className = "text-sm";
     div.innerHTML = `
-            <p class="font-bold">${esc(p.name)}</p>
-            <p class="text-xs text-slate-500">${esc(p.kabupaten)}</p>
-            <p class="mt-1">Kategori: <strong>${esc(p.category ?? "–")}</strong></p>
-            ${p.marketShare ? `<p>Market Share: ${esc(p.marketShare)}</p>` : ""}
-            ${p.volume ? `<p>Volume: ${esc(p.volume)}</p>` : ""}
-            <p>Titik BTL: <strong>${num(p.titik)}</strong></p>`;
+      <p class="text-base font-bold">${esc(p.name)}</p>
+      <p class="text-xs text-slate-500">${esc(p.kabupaten)}</p>
+      <div class="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs">
+        <span class="text-slate-500">Kategori</span><strong>${esc(p.category ?? "–")}${p.categoryManual ? ' <span class="font-normal text-amber-600">(manual)</span>' : ""}</strong>
+        ${p.marketShare ? `<span class="text-slate-500">Market Share</span><span>${esc(p.marketShare)}</span>` : ""}
+        ${p.volume ? `<span class="text-slate-500">Volume</span><span>${esc(p.volume)}</span>` : ""}
+        <span class="text-slate-500">Titik BTL</span><strong>${num(p.titik)}</strong>
+      </div>`;
 
     if (data.canEditColor) {
+      const options = data.categories
+        .map(
+          (c) =>
+            `<option value="${c.id}" ${c.id === p.categoryId ? "selected" : ""}>${esc(c.name)}</option>`,
+        )
+        .join("");
+
       const box = document.createElement("div");
-      box.className = "mt-2 border-t border-slate-200 pt-2";
+      box.className = "mt-3 space-y-3 border-t border-slate-200 pt-3";
       box.innerHTML = `
-                <p class="text-xs font-semibold">Warna kecamatan (${esc(data.period)})</p>
-                <div class="mt-1 flex items-center gap-2">
-                    <input type="color" value="${esc(p.color)}" class="h-8 w-12 cursor-pointer rounded border border-slate-300">
-                    <button type="button" data-act="save" class="rounded bg-red-600 px-2 py-1 text-xs font-semibold text-white">Simpan</button>
-                    <button type="button" data-act="reset" class="rounded border border-slate-300 px-2 py-1 text-xs" ${p.overridden ? "" : "disabled"}>Reset</button>
-                </div>
-                <p class="mt-1 text-xs text-slate-500" data-msg>${p.overridden ? "Warna manual (default " + esc(p.defaultColor) + ")" : "Mengikuti warna kategori"}</p>`;
-      const input = box.querySelector("input");
+        <div>
+          <p class="text-xs font-semibold">Kategori kecamatan (${esc(data.period)})</p>
+          <div class="mt-1 flex items-center gap-2">
+            <select data-cat class="flex-1 rounded-lg border border-slate-300 px-2 py-1 text-xs">${options}</select>
+            <button type="button" data-act="cat-save" class="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-red-700">Simpan</button>
+          </div>
+          ${
+            p.categoryManual
+              ? `<button type="button" data-act="cat-reset" class="mt-1 text-xs font-semibold text-indigo-600 hover:underline">↺ Kembalikan ke KML (${esc(p.kmlCategory ?? "–")})</button>`
+              : `<p class="mt-1 text-[11px] text-slate-400">Sesuai file KML</p>`
+          }
+        </div>
+        <div>
+          <p class="text-xs font-semibold">Warna kecamatan</p>
+          <div class="mt-1 flex items-center gap-2">
+            <input type="color" value="${esc(p.color)}" class="h-8 w-12 cursor-pointer rounded border border-slate-300">
+            <button type="button" data-act="color-save" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-white hover:bg-slate-900">Simpan</button>
+            <button type="button" data-act="color-reset" class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs disabled:opacity-40" ${p.overridden ? "" : "disabled"}>Reset</button>
+          </div>
+          <p class="mt-1 text-[11px] text-slate-400">${p.overridden ? "Warna manual (default " + esc(p.defaultColor) + ")" : "Mengikuti warna kategori"}</p>
+        </div>
+        <p data-msg class="text-xs font-semibold"></p>`;
+
       const msg = box.querySelector("[data-msg]");
+      const input = box.querySelector('input[type="color"]');
+      const run = async (url, payload, okText) => {
+        msg.className = "text-xs font-semibold text-slate-500";
+        msg.textContent = "Menyimpan…";
+        try {
+          const body = await postJson(url.replace("__ID__", p.id), payload);
+          applyProps(p, layer, body);
+          msg.className = "text-xs font-semibold text-green-600";
+          msg.textContent = okText(body);
+          setTimeout(() => layer.closePopup(), 900);
+        } catch (e) {
+          layer.setStyle(regionStyle(p));
+          msg.className = "text-xs font-semibold text-red-600";
+          msg.textContent = "Gagal: " + e.message;
+        }
+      };
+
       input.addEventListener("input", () =>
         layer.setStyle({ fillColor: input.value }),
       ); // pratinjau
       box
-        .querySelector('[data-act="save"]')
-        .addEventListener("click", () => saveColor(p, layer, input.value, msg));
+        .querySelector('[data-act="color-save"]')
+        .addEventListener("click", () =>
+          run(
+            el.dataset.colorUrl,
+            { color: input.value },
+            () => "✓ Warna disimpan",
+          ),
+        );
       box
-        .querySelector('[data-act="reset"]')
-        .addEventListener("click", () => saveColor(p, layer, null, msg));
+        .querySelector('[data-act="color-reset"]')
+        .addEventListener("click", () =>
+          run(
+            el.dataset.colorUrl,
+            { color: null },
+            () => "✓ Warna dikembalikan",
+          ),
+        );
+      box
+        .querySelector('[data-act="cat-save"]')
+        .addEventListener("click", () =>
+          run(
+            el.dataset.categoryUrl,
+            { category_id: Number(box.querySelector("[data-cat]").value) },
+            (b) =>
+              `✓ Kategori jadi ${b.category} · ${b.relocated} titik diperbarui`,
+          ),
+        );
+      box
+        .querySelector('[data-act="cat-reset"]')
+        ?.addEventListener("click", () =>
+          run(
+            el.dataset.categoryUrl,
+            { category_id: null },
+            (b) => `✓ Kembali ke ${b.category ?? "KML"}`,
+          ),
+        );
+
       div.appendChild(box);
     }
 
     return div;
-  }
-
-  async function saveColor(p, layer, color, msg) {
-    msg.textContent = "Menyimpan…";
-    try {
-      const res = await fetch(el.dataset.colorUrl.replace("__ID__", p.id), {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          "X-CSRF-TOKEN": csrf(),
-        },
-        body: JSON.stringify({ color }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.message ?? "HTTP " + res.status);
-      p.color = body.color;
-      p.overridden = body.overridden;
-      layer.setStyle(regionStyle(p));
-      layer.closePopup();
-    } catch (e) {
-      layer.setStyle(regionStyle(p));
-      msg.textContent = "Gagal: " + e.message;
-    }
   }
 
   // ---- Titik Honda / Yamaha
@@ -165,14 +234,14 @@ async function initDashboardMap(el) {
       iconAnchor: [11, 11],
     });
   const pointPopup = (pt) => `
-        <div class="text-sm">
-            <p class="font-bold">${esc(pt.name)}</p>
-            <p class="text-xs text-slate-500">${esc(pt.type)} · ${esc(pt.period)}</p>
-            <p class="mt-1">${esc(pt.kecamatan ?? "–")}, ${esc(pt.kabupaten ?? "")}</p>
-            ${pt.dealer ? `<p>Dealer: ${esc(pt.dealer)}</p>` : ""}
-            ${pt.category ? `<p>Kategori: <span style="color:${esc(pt.categoryColor)}">●</span> ${esc(pt.category)}</p>` : ""}
-            <p>Pengunjung ${num(pt.visitors)} · Prospek ${num(pt.prospek)} · Deal <strong>${num(pt.deal)}</strong></p>
-        </div>`;
+    <div class="text-sm">
+      <p class="font-bold">${esc(pt.name)}</p>
+      <p class="text-xs text-slate-500">${esc(pt.type)} · ${esc(pt.period)}</p>
+      <p class="mt-1">${esc(pt.kecamatan ?? "–")}, ${esc(pt.kabupaten ?? "")}</p>
+      ${pt.dealer ? `<p>Dealer: ${esc(pt.dealer)}</p>` : ""}
+      ${pt.category ? `<p>Kategori: <span style="color:${esc(pt.categoryColor)}">●</span> ${esc(pt.category)}</p>` : ""}
+      <p>Prospek ${num(pt.prospek)} · Deal <strong>${num(pt.deal)}</strong></p>
+    </div>`;
 
   const honda = L.layerGroup();
   const yamaha = L.layerGroup();
@@ -207,14 +276,27 @@ async function initDashboardMap(el) {
     console.warn("leaflet.heat tidak termuat", e);
   }
 
-  L.control.layers(basemaps, overlays, { collapsed: false }).addTo(map);
+  L.control.layers(basemaps, overlays, { collapsed: true }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
 
   // Arahkan peta ke data yang tampil
   const bounds = L.latLngBounds([]);
   if (data.regions.features.length) bounds.extend(polygons.getBounds());
   data.points.forEach((p) => bounds.extend([p.lat, p.lng]));
-  if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
+
+  // Peta ada di dalam tab: hitung ulang ukuran & arahkan saat tab Peta dibuka.
+  let fitted = false;
+  const refreshMap = () => {
+    map.invalidateSize();
+    if (!fitted && bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [20, 20] });
+      fitted = true;
+    }
+  };
+  window.addEventListener("dashboard:tab", (e) => {
+    if (e.detail === "peta") setTimeout(refreshMap, 60);
+  });
+  if (el.offsetParent !== null) refreshMap();
 
   setStatus(
     data.period
@@ -222,12 +304,10 @@ async function initDashboardMap(el) {
       : `Data Heatmap belum ada untuk filter ini · ${data.points.length} titik`,
   );
 
-  document
-    .getElementById("map-fit")
-    ?.addEventListener(
-      "click",
-      () => bounds.isValid() && map.fitBounds(bounds, { padding: [20, 20] }),
-    );
+  document.getElementById("map-fit")?.addEventListener("click", () => {
+    map.invalidateSize();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [20, 20] });
+  });
 }
 
 const el = document.getElementById("dashboard-map");

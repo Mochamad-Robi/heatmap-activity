@@ -291,6 +291,8 @@ class MappingLocationController extends Controller
         }
         $event->dealer_code = $event->dealer_code ? strtoupper($event->dealer_code) : null;
         $event->coordinates_swapped = false;
+        $event->prospek ??= $event->visitors;
+        $event->deal ??= $event->spk;
 
         // Dealer: cocokkan kode dulu, lalu nama.
         $norm = fn (?string $s) => trim(preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower((string) $s)) ?? '');

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class HeatmapRegion extends Model
 {
-    protected $guarded = ['id', 'color_override', 'color_updated_by', 'color_updated_at'];
+    protected $guarded = ['id', 'color_override', 'color_updated_by', 'color_updated_at', 'category_manual', 'category_updated_by', 'category_updated_at'];
 
     protected function casts(): array
     {
@@ -15,7 +15,8 @@ class HeatmapRegion extends Model
             'extra_attributes' => 'array',
             'geometry' => 'array',
             'polygon_count' => 'integer',
-            'color_updated_at' => 'datetime',
+            'category_manual' => 'boolean',
+            'category_updated_at' => 'datetime',
         ];
     }
 

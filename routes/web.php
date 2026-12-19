@@ -17,6 +17,12 @@ use App\Http\Controllers\Wilayah\KecamatanController;
 use App\Http\Controllers\Wilayah\KecamatanImportController;
 use Illuminate\Support\Facades\Route;
 
+/*
+| Batas laju (throttle:jumlah,menit) per pengguna/IP:
+| - login 20/menit (ditambah 5 percobaan gagal/menit per akun+IP di controller) dan captcha 60/menit
+| - impor & hitung ulang 10/menit, ekspor/template 30/menit, data peta & ubah warna/kategori 60/menit
+*/
+
 Route::get('/', fn () => redirect()->route('dashboard'));
 
 // ---------------------------------------------------------------- Login
@@ -33,14 +39,15 @@ Route::middleware('auth')->group(function () {
 
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->middleware('menu:dashboard')->name('dashboard');
-    Route::get('/dashboard/map-data', [DashboardMapController::class, 'data'])->middleware('menu:dashboard')->name('dashboard.map');
-    Route::post('/dashboard/region-color/{region}', [DashboardMapController::class, 'color'])->middleware('menu:data-wilayah')->name('dashboard.region-color');
+    Route::get('/dashboard/map-data', [DashboardMapController::class, 'data'])->middleware(['menu:dashboard', 'throttle:60,1'])->name('dashboard.map');
+    Route::post('/dashboard/region-color/{region}', [DashboardMapController::class, 'color'])->middleware(['menu:data-wilayah', 'throttle:60,1'])->name('dashboard.region-color');
+    Route::post('/dashboard/region-category/{region}', [DashboardMapController::class, 'category'])->middleware(['menu:data-wilayah', 'throttle:30,1'])->name('dashboard.region-category');
 
     // Profile
     Route::middleware('menu:profile')->group(function () {
         Route::get('/profile', [ProfileController::class, 'show'])->name('profile');
-        Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
+        Route::put('/profile', [ProfileController::class, 'update'])->middleware('throttle:10,1')->name('profile.update');
+        Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->middleware('throttle:5,1')->name('profile.password');
     });
 
     // Menu 1. Data Market
@@ -65,8 +72,8 @@ Route::middleware('auth')->group(function () {
 
         // Tab Kecamatan
         Route::get('/kecamatan', [KecamatanController::class, 'index'])->name('kecamatan.index');
-        Route::get('/kecamatan/template', [KecamatanImportController::class, 'template'])->name('kecamatan.template');
-        Route::post('/kecamatan/import', [KecamatanImportController::class, 'import'])->name('kecamatan.import');
+        Route::get('/kecamatan/template', [KecamatanImportController::class, 'template'])->middleware('throttle:30,1')->name('kecamatan.template');
+        Route::post('/kecamatan/import', [KecamatanImportController::class, 'import'])->middleware('throttle:10,1')->name('kecamatan.import');
         Route::post('/kecamatan', [KecamatanController::class, 'store'])->name('kecamatan.store');
         Route::post('/kecamatan/bulk-delete', [KecamatanController::class, 'bulkDestroy'])->name('kecamatan.bulk-destroy');
         Route::put('/kecamatan/{kecamatan}', [KecamatanController::class, 'update'])->name('kecamatan.update');
@@ -87,18 +94,18 @@ Route::middleware('auth')->group(function () {
 
         // Tab Heatmap (impor KML per bulan)
         Route::get('/heatmap', [HeatmapController::class, 'index'])->name('heatmap.index');
-        Route::post('/heatmap', [HeatmapController::class, 'store'])->name('heatmap.store');
+        Route::post('/heatmap', [HeatmapController::class, 'store'])->middleware('throttle:10,1')->name('heatmap.store');
         Route::delete('/heatmap/{period}', [HeatmapController::class, 'destroy'])->name('heatmap.destroy');
     });
 
     // Menu 3. Mapping Location Event
     Route::prefix('mapping-location')->name('mapping-location.')->middleware('menu:mapping-location')->group(function () {
         Route::get('/', [MappingLocationController::class, 'index'])->name('index');
-        Route::get('/export', [MappingLocationController::class, 'export'])->name('export');
-        Route::get('/template', [MappingLocationController::class, 'template'])->name('template');
+        Route::get('/export', [MappingLocationController::class, 'export'])->middleware('throttle:30,1')->name('export');
+        Route::get('/template', [MappingLocationController::class, 'template'])->middleware('throttle:30,1')->name('template');
         Route::post('/', [MappingLocationController::class, 'store'])->name('store');
-        Route::post('/import', [MappingLocationController::class, 'import'])->name('import');
-        Route::post('/relocate', [MappingLocationController::class, 'relocate'])->name('relocate');
+        Route::post('/import', [MappingLocationController::class, 'import'])->middleware('throttle:10,1')->name('import');
+        Route::post('/relocate', [MappingLocationController::class, 'relocate'])->middleware('throttle:10,1')->name('relocate');
         Route::post('/bulk-destroy', [MappingLocationController::class, 'bulkDestroy'])->name('bulk-destroy');
         Route::put('/{event}', [MappingLocationController::class, 'update'])->name('update');
         Route::delete('/{event}', [MappingLocationController::class, 'destroy'])->name('destroy');
@@ -107,15 +114,15 @@ Route::middleware('auth')->group(function () {
     // Menu 4. Master Role
     Route::prefix('master-role')->name('master-role.')->middleware('menu:master-role')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
-        Route::post('/', [UserController::class, 'store'])->name('store');
-        Route::put('/{user}', [UserController::class, 'update'])->name('update');
+        Route::post('/', [UserController::class, 'store'])->middleware('throttle:20,1')->name('store');
+        Route::put('/{user}', [UserController::class, 'update'])->middleware('throttle:20,1')->name('update');
         Route::patch('/{user}/status', [UserController::class, 'toggleStatus'])->name('status');
         Route::delete('/{user}', [UserController::class, 'destroy'])->name('destroy');
     });
 
     // Menu 5. Laporan (BRD bab 6)
     Route::middleware('menu:laporan')->group(function () {
-        Route::get('/laporan/{report}/export', [ReportController::class, 'export'])->name('laporan.export');
+        Route::get('/laporan/{report}/export', [ReportController::class, 'export'])->middleware('throttle:30,1')->name('laporan.export');
         Route::get('/laporan/{report?}', [ReportController::class, 'show'])->name('laporan.show');
     });
 

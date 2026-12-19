@@ -92,7 +92,7 @@ class LoginController extends Controller
         $user->forceFill(['last_login_at' => now()])->saveQuietly();
         ActivityLogger::log('login', 'Login berhasil.', user: $user);
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route('dashboard'))->with('welcome', true);
     }
 
     public function logout(Request $request): RedirectResponse

@@ -137,7 +137,7 @@ class HeatmapImportService
         $period->save();
 
         // Wilayah lama: hanya kolom kecil, geometri tidak dimuat.
-        $existing = $period->regions()->get(['id', 'period_id', 'region_key', 'color_override'])->keyBy('region_key');
+        $existing = $period->regions()->get(['id', 'period_id', 'region_key', 'color_override', 'area_category_id', 'category_manual'])->keyBy('region_key');
         $created = $updated = $kept = 0;
 
         foreach ($parsed->regions as $r) {
@@ -148,7 +148,7 @@ class HeatmapImportService
             // color_override tidak disentuh: warna manual wilayah yang masih ada dipertahankan.
             $region->fill([
                 'kecamatan_id' => $matched['rows'][$r['key']]['kecamatan_id'],
-                'area_category_id' => $matched['rows'][$r['key']]['area_category_id'],
+                'area_category_id' => $region->category_manual ? $region->area_category_id : $matched['rows'][$r['key']]['area_category_id'],
                 'source_uniq' => $r['source_uniq'],
                 'kecamatan_name' => mb_substr($r['kecamatan'], 0, 255),
                 'kabupaten_name' => $r['kabupaten'] !== null ? mb_substr($r['kabupaten'], 0, 255) : null,

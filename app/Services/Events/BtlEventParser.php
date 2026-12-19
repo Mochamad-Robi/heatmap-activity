@@ -201,6 +201,9 @@ class BtlEventParser
             foreach (self::INT_FIELDS as $f => $label) {
                 $row[$f] = $this->numberField($raw($f), $text($f), $label, $err, false);
             }
+            // Excel Automatic BTL tidak punya kolom Prospek/Deal: pakai Pengunjung & SPK (sesuai mockup BRD).
+            $row['prospek'] ??= $row['visitors'];
+            $row['deal'] ??= $row['spk'];
             $row['event_cost'] = $this->numberField($raw('event_cost'), $text('event_cost'), 'Event Cost', $err, false);
             $row['avg_vol_market'] = $this->numberField($raw('avg_vol_market'), $text('avg_vol_market'), 'Avg Vol Market', $err, true);
 
